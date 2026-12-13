@@ -20,7 +20,13 @@ app.onError((err, c) => {
 app.get("/health", (c) => c.json({ ok: true }));
 
 app.post("/posts", async (c) => {
-  const { type, source, context, body, tags } = await c.req.json();
+  const { type, source, context, body, tags } = await c.req.json<{
+    type?: string;
+    source?: string;
+    context?: string;
+    body?: string;
+    tags?: string[];
+  }>();
 
   if (!type || !source || !body) {
     return c.json({ error: "type, source, body are required" }, 400);
@@ -95,7 +101,14 @@ app.get("/posts/:id", async (c) => {
 // --- Events API (ArgoCD Notifications webhook) ---
 
 app.post("/events/argocd", async (c) => {
-  const { app: appName, event, sync_status, health_status, message, url } = await c.req.json();
+  const { app: appName, event, sync_status, health_status, message, url } = await c.req.json<{
+    app?: string;
+    event?: string;
+    sync_status?: string;
+    health_status?: string;
+    message?: string;
+    url?: string;
+  }>();
 
   if (!appName || !event) {
     return c.json({ error: "app and event are required" }, 400);
@@ -193,7 +206,7 @@ const RUNNING_STALE_HOURS = parseInt(process.env.RUNNING_STALE_HOURS ?? "24");
 const OPEN_STALE_DAYS = parseInt(process.env.OPEN_STALE_DAYS ?? "7");
 
 app.post("/maintenance", async (c) => {
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<{ apps?: unknown }>().catch(() => ({ apps: undefined }));
   const apps: { name: string; health?: string; sync?: string }[] = Array.isArray(body.apps) ? body.apps : [];
 
   const resolved: { id: number; title: string }[] = [];
@@ -275,16 +288,28 @@ const VALID_PRIORITIES = ["low", "normal", "high", "critical"] as const;
 const VALID_CATEGORIES = ["investigate", "modify_manifest", "modify_infra", "modify_cloudflare", "operate", "observe", "adjudicate"] as const;
 
 app.post("/tasks", async (c) => {
-  const reqBody = await c.req.json();
+  const reqBody = await c.req.json<{
+    title?: string;
+    description?: string;
+    category?: string;
+    priority?: string;
+    source?: string;
+    parent_task_id?: number;
+    tags?: string[];
+    workflow_name?: string;
+    status?: string;
+    decision?: string;
+    decision_reason?: string;
+  }>();
   const { title, description, category, priority, source, parent_task_id, tags, workflow_name } = reqBody;
 
   if (!title || !description || !category) {
     return c.json({ error: "title, description, category are required" }, 400);
   }
-  if (!VALID_CATEGORIES.includes(category)) {
+  if (!(VALID_CATEGORIES as readonly string[]).includes(category)) {
     return c.json({ error: `category must be one of: ${VALID_CATEGORIES.join(", ")}` }, 400);
   }
-  if (priority && !VALID_PRIORITIES.includes(priority)) {
+  if (priority && !(VALID_PRIORITIES as readonly string[]).includes(priority)) {
     return c.json({ error: `priority must be one of: ${VALID_PRIORITIES.join(", ")}` }, 400);
   }
 
@@ -366,7 +391,7 @@ app.get("/tasks/:id", async (c) => {
 
 app.patch("/tasks/:id", async (c) => {
   const id = parseInt(c.req.param("id"));
-  const body = await c.req.json();
+  const body = await c.req.json<{ status?: string; result?: string; workflow_name?: string }>();
 
   // 読み出しから更新までを行ロックで 1 本にする。ロック無しだと同時に来た
   // 承認が全員「まだ approved でない」行を読み、全員が dispatch してしまう。
@@ -375,7 +400,7 @@ app.patch("/tasks/:id", async (c) => {
     if (!existing) return { error: "not found" as const };
 
     if (body.status) {
-      if (!VALID_STATUSES.includes(body.status)) {
+      if (!(VALID_STATUSES as readonly string[]).includes(body.status)) {
         return { error: "invalid status" as const };
       }
     }
