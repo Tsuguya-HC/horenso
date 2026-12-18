@@ -18,7 +18,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
         env:
           # 使い捨てのサービスコンテナ専用の値で、秘密ではない。
           POSTGRES_USER: horenso
